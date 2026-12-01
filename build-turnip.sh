@@ -92,7 +92,7 @@ cd "$WORK/mesa"
 rm -rf build-a630
 meson setup build-a630 \
   --cross-file "$WORK/android-aarch64.ini" \
-  -Dbuildtype=release -Db_lto=true -Db_ndebug=true -Ddebug=false -Dstrip=true \
+  -Dbuildtype=release -Dbuildtype=release -Db_lto=false -Dstrip=true \
   -Dplatforms=android -Dplatform-sdk-version="$SDK_VER" -Dandroid-stub=true \
   -Dandroid-libbacktrace=disabled \
   -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl \
