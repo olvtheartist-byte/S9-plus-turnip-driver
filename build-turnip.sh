@@ -80,8 +80,6 @@ pkg-config = ['env', 'PKG_CONFIG_LIBDIR=NDKDIR/pkgconfig', '/usr/bin/pkg-config'
 [built-in options]
 c_args = ['-O3', '-g0', '-mtune=cortex-a75', '-ffunction-sections', '-fdata-sections']
 cpp_args = ['-O3', '-g0', '-mtune=cortex-a75', '-ffunction-sections', '-fdata-sections']
-c_link_args = ['-Wl,--gc-sections', '-Wl,--icf=safe', '-Wl,-O2', '-Wl,--as-needed']
-cpp_link_args = ['-Wl,--gc-sections', '-Wl,--icf=safe', '-Wl,-O2', '-Wl,--as-needed']
 
 [host_machine]
 system = 'android'
