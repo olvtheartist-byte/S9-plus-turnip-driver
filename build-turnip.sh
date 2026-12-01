@@ -79,7 +79,7 @@ pkg-config = ['env', 'PKG_CONFIG_LIBDIR=NDKDIR/pkgconfig', '/usr/bin/pkg-config'
 
 [built-in options]
 c_args = ['-O3', '-g0', '-mtune=cortex-a75', '-ffunction-sections', '-fdata-sections']
-cpp_args = ['-O3', '-g0', '-mtune=cortex-a75', '-ffunction-sections', '-fdata-sections']
+cpp_args = ['-O3', '-g0', '-mtune=cortex-a75', '-ffunction-sections', '-fdata-sections', '-Wno-c++11-narrowing']
 
 [host_machine]
 system = 'android'
