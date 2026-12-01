@@ -1,32 +1,84 @@
 name: Build Turnip A630
+
 on:
   workflow_dispatch:
     inputs:
       mesa_ref:
-        description: "Branch, tag ou commit do Mesa"
+        description: "Branch, tag, commit, latest-stable ou previous-stable do Mesa"
         default: "main"
+      lto:
+        description: "LTO: auto, 1 ou 0"
+        default: "auto"
   schedule:
     - cron: "0 6 * * 1"
+
 permissions:
   contents: write
+
 jobs:
-  build:
+  # Resolve o commit UMA vez: as duas variantes saem exatamente do mesmo Mesa.
+  resolve:
     runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.r.outputs.sha }}
+    steps:
+      - id: r
+        env:
+          REF: ${{ inputs.mesa_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          URL=https://gitlab.freedesktop.org/mesa/mesa.git
+          tags() { git ls-remote --tags --refs "$URL" 'mesa-*' | awk '{print $2}' | sed 's#refs/tags/##' | grep -E '^mesa-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V; }
+          case "$REF" in
+            latest-stable)   REF="$(tags | tail -1)" ;;
+            previous-stable) T="$(tags)"; LM="$(echo "$T" | tail -1 | sed -E 's/^(mesa-[0-9]+\.[0-9]+)\..*/\1/')"; REF="$(echo "$T" | grep -v "^${LM}\." | tail -1)" ;;
+          esac
+          if echo "$REF" | grep -Eq '^[0-9a-f]{40}$'; then
+            SHA="$REF"
+          else
+            SHA="$(git ls-remote "$URL" "refs/heads/$REF" "refs/tags/$REF" | head -1 | cut -f1)"
+          fi
+          SHA="${SHA:-$REF}"   # SHA curto: o build resolve
+          echo "Mesa ref: $REF -> $SHA"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false        # se a perf quebrar, a base ainda sai
+      matrix:
+        variant: [base, perf]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
           path: ~/.ccache
-          key: ccache-${{ github.run_id }}
-          restore-keys: ccache-
+          key: ccache-${{ matrix.variant }}-${{ needs.resolve.outputs.sha }}
+          restore-keys: ccache-${{ matrix.variant }}-
       - name: Build
         env:
-          MESA_REF: ${{ inputs.mesa_ref || 'main' }}
+          MESA_REF: ${{ needs.resolve.outputs.sha }}
+          VARIANT: ${{ matrix.variant }}
+          LTO: ${{ inputs.lto || 'auto' }}
         run: bash build-turnip.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: turnip-a630
+          name: turnip-a630-${{ matrix.variant }}
           path: out/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: turnip-a630-*
+          path: out
+          merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: turnip-${{ github.run_number }}
