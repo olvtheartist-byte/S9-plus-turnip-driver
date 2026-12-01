@@ -78,11 +78,15 @@ endian = 'little'
 CROSS
 
 cd "$WORK/mesa"
+# libdrm: o Mesa atual exige o pacote; compilamos como subprojeto para Android
+if [ ! -f subprojects/libdrm.wrap ]; then
+  meson wrap install libdrm
+fi
 rm -rf build-a630
 meson setup build-a630 \
   --cross-file "$WORK/android-aarch64.ini" \
-  -Dbuildtype=release -Db_lto=false
-  -Dstrip=true \
+  --force-fallback-for=libdrm \
+  -Dbuildtype=release -Db_lto=false -Dstrip=true \
   -Dplatforms=android -Dplatform-sdk-version="$SDK_VER" -Dandroid-stub=true \
   -Dandroid-libbacktrace=disabled \
   -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl \
