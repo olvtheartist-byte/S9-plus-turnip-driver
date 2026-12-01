@@ -42,6 +42,16 @@ log "3/6 Mesa ($MESA_REF)"
 cd "$WORK"
 if [ ! -d mesa ]; then git clone --filter=blob:none "$MESA_REPO" mesa; fi
 git -C mesa fetch --all --tags -q
+if [ "$MESA_REF" = "latest-stable" ]; then
+  MESA_REF="$(git -C mesa tag -l 'mesa-[0-9]*.[0-9]*.[0-9]*' | grep -v -- '-rc' | sort -V | tail -1)"
+  echo "latest-stable = $MESA_REF"
+fi
+if [ "$MESA_REF" = "previous-stable" ]; then
+  TAGS="$(git -C mesa tag -l 'mesa-[0-9]*.[0-9]*.[0-9]*' | grep -v -- '-rc' | sort -V)"
+  LAST_MINOR="$(echo "$TAGS" | tail -1 | sed -E 's/^(mesa-[0-9]+\.[0-9]+)\..*/\1/')"
+  MESA_REF="$(echo "$TAGS" | grep -v "^${LAST_MINOR}\." | tail -1)"
+  echo "previous-stable = $MESA_REF"
+fi
 git -C mesa checkout -f "$MESA_REF"
 git -C mesa reset --hard "origin/$MESA_REF" 2>/dev/null || true
 MESA_VER="$(cat mesa/VERSION)"
@@ -113,6 +123,12 @@ cat > "$PKG/meta.json" <<META
   "libraryName": "vulkan.adreno.so"
 }
 META
+# checagem de sanidade: o driver precisa exportar a entrada do loader Vulkan
+if "$BIN/llvm-nm" -D "$PKG/vulkan.adreno.so" | grep -q vk_icdGetInstanceProcAddr; then
+  echo "OK: entrada ICD encontrada"
+else
+  echo "AVISO: vk_icdGetInstanceProcAddr não encontrado no .so"
+fi
 ZIP="$OUT/turnip-a630-mesa${MESA_VER}-${MESA_SHA}-${DATE}.zip"
 (cd "$PKG" && zip -9 "$ZIP" vulkan.adreno.so meta.json)
 log "PRONTO: $ZIP"
