@@ -1,0 +1,50 @@
+name: Build Turnip for Adreno 630
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      mesa_ref:
+        description: Mesa branch, tag, or commit (default: known-good)
+        required: false
+        default: known-good
+
+permissions:
+  contents: read
+
+jobs:
+  build-turnip-a630:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Android NDK
+        id: ndk
+        uses: android-actions/setup-ndk@v3
+        with:
+          ndk-version: r27c
+
+      - name: Build Turnip for Adreno 630
+        env:
+          NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}
+          MESA_REF: ${{ github.event.inputs.mesa_ref || 'known-good' }}
+          JOBS: 2
+          PATCH_SOFT: 0
+        run: bash ./build-turnip.sh
+
+      - name: Upload experimental driver package
+        uses: actions/upload-artifact@v4
+        with:
+          name: turnip-adreno630-experimental
+          path: |
+            out/*.zip
+            out/*.sha256
+          if-no-files-found: error
+          retention-days: 30
